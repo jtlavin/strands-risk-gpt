@@ -169,18 +169,22 @@ class CustomerAgent:
         tool_calls = []
         tool_results = {}  # Map toolUseId -> result
 
-        # Find the last user message
-        last_user_idx = -1
+        # Find the last user message with actual text content (not toolResult)
+        last_text_user_idx = -1
         for i in range(len(self.agent.messages) - 1, -1, -1):
             if self.agent.messages[i].get("role") == "user":
-                last_user_idx = i
-                break
+                # Check if this user message has text content (not just toolResult)
+                content = self.agent.messages[i].get("content", [])
+                has_text = any(isinstance(c, dict) and "text" in c for c in content)
+                if has_text:
+                    last_text_user_idx = i
+                    break
 
-        if last_user_idx == -1:
+        if last_text_user_idx == -1:
             return tool_calls
 
-        # Only look at messages after the last user message
-        recent_messages = self.agent.messages[last_user_idx + 1:]
+        # Look at all messages from the user query onwards (including toolResult messages)
+        recent_messages = self.agent.messages[last_text_user_idx:]
 
         # First pass: collect tool results by toolUseId
         for message in recent_messages:

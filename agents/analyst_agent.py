@@ -233,18 +233,22 @@ class AnalystAgent:
         tool_calls = []
         tool_results = {}  # Map toolUseId -> result
 
-        # Find the last user message
-        last_user_idx = -1
+        # Find the last user message with actual text content (not toolResult)
+        last_text_user_idx = -1
         for i in range(len(self.agent.messages) - 1, -1, -1):
             if self.agent.messages[i].get("role") == "user":
-                last_user_idx = i
-                break
+                # Check if this user message has text content (not just toolResult)
+                content = self.agent.messages[i].get("content", [])
+                has_text = any(isinstance(c, dict) and "text" in c for c in content)
+                if has_text:
+                    last_text_user_idx = i
+                    break
 
-        if last_user_idx == -1:
+        if last_text_user_idx == -1:
             return tool_calls
 
-        # Only look at messages after the last user message
-        recent_messages = self.agent.messages[last_user_idx + 1:]
+        # Look at all messages from the user query onwards (including toolResult messages)
+        recent_messages = self.agent.messages[last_text_user_idx:]
 
         # First pass: collect tool results by toolUseId
         for message in recent_messages:
@@ -285,19 +289,23 @@ class AnalystAgent:
         import json
         charts = []
 
-        # Only look at the most recent user message to find corresponding tool results
-        # Find the last user message and extract charts from tool results after it
-        last_user_idx = -1
+        # Find the last user message with actual text content (not toolResult)
+        # This marks the start of the current turn
+        last_text_user_idx = -1
         for i in range(len(self.agent.messages) - 1, -1, -1):
             if self.agent.messages[i].get("role") == "user":
-                last_user_idx = i
-                break
+                # Check if this user message has text content (not just toolResult)
+                content = self.agent.messages[i].get("content", [])
+                has_text = any(isinstance(c, dict) and "text" in c for c in content)
+                if has_text:
+                    last_text_user_idx = i
+                    break
 
-        if last_user_idx == -1:
+        if last_text_user_idx == -1:
             return charts
 
-        # Only look at messages after the last user message
-        for i in range(last_user_idx + 1, len(self.agent.messages)):
+        # Look at all messages from the user query onwards (including toolResult messages)
+        for i in range(last_text_user_idx, len(self.agent.messages)):
             message = self.agent.messages[i]
             if "content" in message:
                 for content_item in message["content"]:
