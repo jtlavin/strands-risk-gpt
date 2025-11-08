@@ -1,0 +1,47 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+venv/
+ENV/
+
+# Environment variables and secrets
+.env
+.env.local
+.env.*.local
+
+# AWS credentials (just in case)
+.aws/
+credentials
+config
+
+# Streamlit
+.streamlit/secrets.toml
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Data files (if you want to exclude sample data from git)
+# data/*.csv
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# SQLite databases (from tutorials)
+*.db
+*.sqlite
