@@ -160,7 +160,7 @@ class CustomerAgent:
 
     def get_tool_calls_from_last_response(self) -> List[Dict[str, Any]]:
         """
-        Extract tool calls and results from the last agent response in messages.
+        Extract tool calls and results from the LAST agent response only.
 
         Returns:
             List of dicts with tool name, args, and result
@@ -169,8 +169,21 @@ class CustomerAgent:
         tool_calls = []
         tool_results = {}  # Map toolUseId -> result
 
-        # First pass: collect all tool results by toolUseId
-        for message in self.agent.messages:
+        # Find the last user message
+        last_user_idx = -1
+        for i in range(len(self.agent.messages) - 1, -1, -1):
+            if self.agent.messages[i].get("role") == "user":
+                last_user_idx = i
+                break
+
+        if last_user_idx == -1:
+            return tool_calls
+
+        # Only look at messages after the last user message
+        recent_messages = self.agent.messages[last_user_idx + 1:]
+
+        # First pass: collect tool results by toolUseId
+        for message in recent_messages:
             if "content" in message:
                 for content_item in message["content"]:
                     if isinstance(content_item, dict) and "toolResult" in content_item:
@@ -180,7 +193,7 @@ class CustomerAgent:
                             tool_results[tool_use_id] = tool_result
 
         # Second pass: collect tool uses and match with results
-        for message in self.agent.messages:
+        for message in recent_messages:
             if "content" in message:
                 for content_item in message["content"]:
                     if isinstance(content_item, dict) and "toolUse" in content_item:
