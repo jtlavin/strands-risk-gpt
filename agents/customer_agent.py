@@ -140,7 +140,7 @@ class CustomerAgent:
             callback_handler=None  # Disable console output for UI integration
         )
 
-    def query(self, question: str, customer_id: Optional[str] = None) -> Dict[str, Any]:
+    def query(self, question: str, customer_id: Optional[str] = None) -> str:
         """
         Process a customer query (non-streaming)
 
@@ -149,143 +149,37 @@ class CustomerAgent:
             customer_id: Optional customer ID to include in context
 
         Returns:
-            Dictionary with answer and intermediate steps for traceability
+            The agent's response as a string
         """
         # Add customer ID to question if provided
         if customer_id:
             question = f"[Customer ID: {customer_id}] {question}"
 
-        # Strands handles the entire agent loop automatically!
         response = self.agent(question)
+        return str(response)
 
-        # Extract answer from response
-        answer = str(response)
-
-        return {
-            "answer": answer,
-            "intermediate_steps": [],  # Strands doesn't expose this in same format
-            "question": question,
-        }
-
-    async def query_stream(self, question: str, customer_id: Optional[str] = None):
+    def get_tool_calls_from_last_response(self) -> List[Dict[str, Any]]:
         """
-        Process a customer query with streaming support using Strands
+        Extract tool calls from the last agent response in messages.
 
-        Args:
-            question: The customer's question
-            customer_id: Optional customer ID to include in context
-
-        Yields:
-            Chunks of the response as they're generated (compatible with Streamlit UI)
+        Returns:
+            List of tool calls with their arguments
         """
-        # Add customer ID to question if provided
-        if customer_id:
-            full_question = f"[Customer ID: {customer_id}] {question}"
-        else:
-            full_question = question
+        import json
+        tool_calls = []
 
-        # Track response data
-        accumulated_response = ""
-        intermediate_steps = []
-
-        # Stream response from Strands agent
-        async for event in self.agent.stream_async(full_question):
-            # Text tokens from model
-            if "data" in event:
-                chunk = event["data"]
-                accumulated_response += chunk
-                yield {
-                    "type": "token",
-                    "content": chunk
-                }
-
-            # Tool being called
-            elif "current_tool_use" in event and event["current_tool_use"].get("name"):
-                tool_info = event["current_tool_use"]
-                tool_name = tool_info["name"]
-                tool_args_raw = tool_info.get("input", {})
-
-                # Ensure tool_args is a dict (it might be a string during streaming)
-                valid_args = False
-                if isinstance(tool_args_raw, dict):
-                    tool_args = tool_args_raw.copy()  # Make a copy to avoid modifying original
-                    # Inject customer_id if missing and available
-                    if customer_id and "customer_id" not in tool_args:
-                        tool_args["customer_id"] = customer_id
-                    valid_args = True  # Dict is valid
-                elif isinstance(tool_args_raw, str):
-                    # If it's a string, try to parse it as JSON
-                    try:
-                        import json
-                        tool_args = json.loads(tool_args_raw)
-                        if isinstance(tool_args, dict):
-                            if customer_id and "customer_id" not in tool_args:
-                                tool_args["customer_id"] = customer_id
-                            valid_args = True  # Successfully parsed
-                        else:
-                            tool_args = tool_args_raw
-                    except:
-                        # If parsing fails, it's still streaming - skip this event
-                        continue
-                else:
-                    # If empty/None, create dict with customer_id
-                    tool_args = {"customer_id": customer_id} if customer_id else {}
-                    valid_args = bool(tool_args)
-
-                # Only yield if we have valid, complete arguments
-                if valid_args:
-                    # Check if this is a duplicate (tool already in intermediate_steps with same args)
-                    is_duplicate = False
-                    for step in intermediate_steps:
-                        if step["tool"] == tool_name and step["input"] == tool_args:
-                            is_duplicate = True
-                            break
-
-                    if not is_duplicate:
-                        yield {
-                            "type": "tool_call",
-                            "tool": tool_name,
-                            "args": tool_args
-                        }
-
-                        # Track for traceability
-                        intermediate_steps.append({
-                            "tool": tool_name,
-                            "input": tool_args,
-                            "output": None  # Will be filled when we get result
+        # Look through recent messages for tool uses
+        for message in self.agent.messages:
+            if "content" in message:
+                for content_item in message["content"]:
+                    if isinstance(content_item, dict) and "toolUse" in content_item:
+                        tool_use = content_item["toolUse"]
+                        tool_calls.append({
+                            "tool": tool_use["name"],
+                            "args": tool_use["input"]
                         })
 
-            # Message events (contain tool results)
-            elif "message" in event:
-                message = event["message"]
-                # Look for tool results in message content
-                if "content" in message:
-                    for content_item in message["content"]:
-                        if isinstance(content_item, dict) and "toolResult" in content_item:
-                            tool_result = content_item["toolResult"]
-
-                            # Extract the actual data from ToolResult format
-                            # ToolResult format: {"toolUseId": "...", "status": "...", "content": [{"text": "..."}]}
-                            result_data = tool_result
-
-                            # Update last intermediate step with result
-                            if intermediate_steps:
-                                intermediate_steps[-1]["output"] = result_data
-
-                            yield {
-                                "type": "tool_result",
-                                "tool": intermediate_steps[-1]["tool"] if intermediate_steps else "unknown",
-                                "result": result_data
-                            }
-
-            # Response complete
-            elif "result" in event:
-                yield {
-                    "type": "complete",
-                    "answer": accumulated_response,
-                    "intermediate_steps": intermediate_steps,
-                    "question": question,
-                }
+        return tool_calls
 
 
 

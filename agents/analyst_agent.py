@@ -209,7 +209,7 @@ class AnalystAgent:
             callback_handler=None  # Disable console output for UI integration
         )
 
-    def query(self, question: str) -> Dict[str, Any]:
+    def query(self, question: str) -> str:
         """
         Process an analyst query (non-streaming)
 
@@ -217,156 +217,71 @@ class AnalystAgent:
             question: The analyst's question
 
         Returns:
-            Dictionary with answer and intermediate steps for traceability
+            The agent's response as a string
         """
-        # Strands handles the entire agent loop automatically!
         response = self.agent(question)
+        return str(response)
 
-        # Extract answer from response
-        answer = str(response)
-
-        return {
-            "answer": answer,
-            "intermediate_steps": [],  # Strands doesn't expose this in same format
-            "question": question,
-        }
-
-    async def query_stream(self, question: str):
+    def get_tool_calls_from_last_response(self) -> List[Dict[str, Any]]:
         """
-        Process an analyst query with streaming support using Strands
+        Extract tool calls from the last agent response in messages.
 
-        Args:
-            question: The analyst's question
-
-        Yields:
-            Chunks of the response as they're generated (compatible with Streamlit UI)
+        Returns:
+            List of tool calls with their arguments
         """
-        # Track response data
-        accumulated_response = ""
-        intermediate_steps = []
-        charts = []  # Track any charts generated
+        import json
+        tool_calls = []
 
-        # Stream response from Strands agent
-        async for event in self.agent.stream_async(question):
-            # Text tokens from model
-            if "data" in event:
-                chunk = event["data"]
-                accumulated_response += chunk
-                yield {
-                    "type": "token",
-                    "content": chunk
-                }
-
-            # Tool being called
-            elif "current_tool_use" in event and event["current_tool_use"].get("name"):
-                tool_info = event["current_tool_use"]
-                tool_name = tool_info["name"]
-                tool_args_raw = tool_info.get("input", {})
-
-                # Ensure tool_args is a dict (it might be a string during streaming)
-                valid_args = False
-                if isinstance(tool_args_raw, dict):
-                    tool_args = tool_args_raw
-                    valid_args = True  # Dict is valid
-                elif isinstance(tool_args_raw, str):
-                    # If it's a string, try to parse it as JSON
-                    try:
-                        import json
-                        tool_args = json.loads(tool_args_raw)
-                        if isinstance(tool_args, dict):
-                            valid_args = True  # Successfully parsed
-                        else:
-                            tool_args = tool_args_raw
-                    except:
-                        # If parsing fails, it's still streaming - skip this event
-                        continue
-                else:
-                    # If empty/None, use empty dict
-                    tool_args = {}
-                    valid_args = bool(tool_args) or tool_name  # Valid if we at least have a tool name
-
-                # Only yield if we have valid, complete arguments
-                if valid_args:
-                    # Check if this is a duplicate (tool already in intermediate_steps with same args)
-                    is_duplicate = False
-                    for step in intermediate_steps:
-                        if step["tool"] == tool_name and step["input"] == tool_args:
-                            is_duplicate = True
-                            break
-
-                    if not is_duplicate:
-                        yield {
-                            "type": "tool_call",
-                            "tool": tool_name,
-                            "args": tool_args
-                        }
-
-                        # Track for traceability
-                        intermediate_steps.append({
-                            "tool": tool_name,
-                            "input": tool_args,
-                            "output": None  # Will be filled when we get result
+        # Look through recent messages for tool uses
+        for message in self.agent.messages:
+            if "content" in message:
+                for content_item in message["content"]:
+                    if isinstance(content_item, dict) and "toolUse" in content_item:
+                        tool_use = content_item["toolUse"]
+                        tool_calls.append({
+                            "tool": tool_use["name"],
+                            "args": tool_use["input"]
                         })
 
-            # Message events (contain tool results)
-            elif "message" in event:
-                message = event["message"]
-                # Look for tool results in message content
-                if "content" in message:
-                    for content_item in message["content"]:
-                        if isinstance(content_item, dict) and "toolResult" in content_item:
-                            tool_result = content_item["toolResult"]
+        return tool_calls
 
-                            # Extract the actual data from ToolResult format
-                            # ToolResult format: {"toolUseId": "...", "status": "...", "content": [{"text": "..."}]}
-                            result_data = tool_result
+    def get_charts_from_last_response(self) -> List[str]:
+        """
+        Extract Plotly chart JSONs from tool results in the last response.
 
-                            # Update last intermediate step with result
-                            if intermediate_steps:
-                                intermediate_steps[-1]["output"] = result_data
+        Returns:
+            List of Plotly figure JSON strings
+        """
+        import json
+        charts = []
 
-                            # Extract text content from ToolResult
-                            if "content" in tool_result and isinstance(tool_result["content"], list):
-                                for content in tool_result["content"]:
-                                    if isinstance(content, dict) and "text" in content:
-                                        try:
-                                            import json
-                                            # Parse the JSON text content
-                                            text_data = json.loads(content["text"])
+        # Look through messages for tool results containing charts
+        for message in self.agent.messages:
+            if "content" in message:
+                for content_item in message["content"]:
+                    if isinstance(content_item, dict) and "toolResult" in content_item:
+                        tool_result = content_item["toolResult"]
 
-                                            # Check if it contains a Plotly chart
-                                            if isinstance(text_data, dict) and "figure_json" in text_data:
-                                                chart_json = text_data["figure_json"]
-                                                charts.append(chart_json)
-                                        except:
-                                            # If not JSON or doesn't have figure_json, skip
-                                            pass
+                        # Extract chart from ToolResult content
+                        if "content" in tool_result and isinstance(tool_result["content"], list):
+                            for content in tool_result["content"]:
+                                if isinstance(content, dict) and "text" in content:
+                                    try:
+                                        text_data = json.loads(content["text"])
+                                        if isinstance(text_data, dict) and "figure_json" in text_data:
+                                            charts.append(text_data["figure_json"])
+                                    except:
+                                        pass
 
-                            yield {
-                                "type": "tool_result",
-                                "tool": intermediate_steps[-1]["tool"] if intermediate_steps else "unknown",
-                                "result": result_data
-                            }
-
-            # Response complete
-            elif "result" in event:
-                yield {
-                    "type": "complete",
-                    "answer": accumulated_response,
-                    "intermediate_steps": intermediate_steps,
-                    "charts": charts,  # Include any generated charts
-                    "question": question,
-                }
+        return charts
 
     def reset_memory(self):
         """Clear conversation memory"""
-        # Strands agents maintain messages internally
-        # Clear by resetting the agent's message history
         self.agent.messages = []
 
     @property
     def messages(self):
-        """Access to conversation history (for compatibility)"""
+        """Access to conversation history"""
         return self.agent.messages
 
 

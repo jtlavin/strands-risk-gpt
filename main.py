@@ -185,78 +185,50 @@ def render_plotly_chart(figure_json: str):
 
 
 async def process_message_async(user_input: str, response_placeholder, mode: str, agent, customer_id: Optional[str] = None):
-    """Async helper to stream agent response"""
+    """Simplified async streaming - just stream text, extract metadata after"""
     accumulated_response = ""
-    tool_calls = []
-    charts = []
 
     try:
-        # Stream response (async)
-        if mode == "Customer":
-            stream = agent.query_stream(user_input, customer_id=customer_id)
+        # Prepare question with customer ID if needed
+        if mode == "Customer" and customer_id:
+            full_question = f"[Customer ID: {customer_id}] {user_input}"
         else:
-            stream = agent.query_stream(user_input)
+            full_question = user_input
 
-        async for chunk in stream:
-                if chunk['type'] == 'token':
-                    # Accumulate text tokens
-                    accumulated_response += chunk['content']
-                    response_placeholder.markdown(accumulated_response + "▌")
+        # Stream text response using Strands stream_async (directly from agent.agent)
+        async for event in agent.agent.stream_async(full_question):
+            # Only process text chunks for streaming display
+            if "data" in event:
+                chunk = event["data"]
+                accumulated_response += chunk
+                # Show typing indicator
+                response_placeholder.markdown(accumulated_response + "▌")
 
-                elif chunk['type'] == 'tool_call':
-                    # Track tool calls for traceability
-                    tool_calls.append({
-                        "tool": chunk['tool'],
-                        "args": chunk['args']
-                    })
+        # Final text without cursor
+        response_placeholder.markdown(accumulated_response)
 
-                    # Show tool call indicator
-                    if st.session_state.show_traceability:
-                        st.info(f"🔧 Calling tool: `{chunk['tool']}`")
+        # After streaming completes, extract tool calls and charts from agent.messages
+        tool_calls = agent.get_tool_calls_from_last_response()
 
-                elif chunk['type'] == 'tool_result':
-                    # Check if result contains a chart
-                    result = chunk.get('result')
-                    if isinstance(result, dict) and 'figure_json' in result:
-                        charts.append(result['figure_json'])
-                    elif isinstance(result, str) and 'figure_json' in result:
-                        try:
-                            import json
-                            result_dict = json.loads(result)
-                            if 'figure_json' in result_dict:
-                                charts.append(result_dict['figure_json'])
-                        except:
-                            pass
+        # Get charts (only for analyst agent)
+        charts = []
+        if mode == "Analyst" and hasattr(agent, 'get_charts_from_last_response'):
+            charts = agent.get_charts_from_last_response()
 
-                elif chunk['type'] == 'complete':
-                    # Final response
-                    response_placeholder.markdown(accumulated_response)
+            # Render charts
+            if charts:
+                st.markdown("---")
+                st.markdown("### 📊 Visualization")
+                for chart_json in charts:
+                    render_plotly_chart(chart_json)
 
-                    # Get charts from complete event (analyst agent includes them)
-                    complete_charts = chunk.get('charts', [])
-                    if complete_charts:
-                        charts.extend(complete_charts)
-
-                    # Render any charts
-                    if charts and mode == "Analyst":
-                        st.markdown("---")
-                        st.markdown("### 📊 Visualization")
-                        for chart_json in charts:
-                            render_plotly_chart(chart_json)
-
-                    # Show traceability if enabled
-                    if st.session_state.show_traceability and chunk.get('intermediate_steps'):
-                        with st.expander("🔍 View Agent Reasoning", expanded=False):
-                            for i, step in enumerate(chunk['intermediate_steps'], 1):
-                                st.markdown(f"**Step {i}: {step['tool']}**")
-                                st.json(step['input'])
-                                with st.container():
-                                    output_str = str(step['output'])
-                                    if len(output_str) > 500:
-                                        st.text(output_str[:500] + "...")
-                                    else:
-                                        st.text(output_str)
-                                st.markdown("---")
+        # Show traceability if enabled
+        if st.session_state.show_traceability and tool_calls:
+            with st.expander("🔍 View Agent Reasoning", expanded=False):
+                for i, tool_call in enumerate(tool_calls, 1):
+                    st.markdown(f"**Tool {i}: {tool_call['tool']}**")
+                    st.json(tool_call['args'])
+                    st.markdown("---")
 
         return {
             "response": accumulated_response,
