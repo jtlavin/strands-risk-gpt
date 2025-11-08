@@ -224,23 +224,40 @@ class AnalystAgent:
 
     def get_tool_calls_from_last_response(self) -> List[Dict[str, Any]]:
         """
-        Extract tool calls from the last agent response in messages.
+        Extract tool calls and results from the last agent response in messages.
 
         Returns:
-            List of tool calls with their arguments
+            List of dicts with tool name, args, and result
         """
         import json
         tool_calls = []
+        tool_results = {}  # Map toolUseId -> result
 
-        # Look through recent messages for tool uses
+        # First pass: collect all tool results by toolUseId
+        for message in self.agent.messages:
+            if "content" in message:
+                for content_item in message["content"]:
+                    if isinstance(content_item, dict) and "toolResult" in content_item:
+                        tool_result = content_item["toolResult"]
+                        tool_use_id = tool_result.get("toolUseId")
+                        if tool_use_id:
+                            tool_results[tool_use_id] = tool_result
+
+        # Second pass: collect tool uses and match with results
         for message in self.agent.messages:
             if "content" in message:
                 for content_item in message["content"]:
                     if isinstance(content_item, dict) and "toolUse" in content_item:
                         tool_use = content_item["toolUse"]
+                        tool_use_id = tool_use.get("toolUseId")
+
+                        # Get matching result
+                        result = tool_results.get(tool_use_id)
+
                         tool_calls.append({
                             "tool": tool_use["name"],
-                            "args": tool_use["input"]
+                            "args": tool_use["input"],
+                            "result": result
                         })
 
         return tool_calls

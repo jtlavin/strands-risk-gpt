@@ -174,12 +174,12 @@ def render_sidebar():
         """)
 
 
-def render_plotly_chart(figure_json: str):
+def render_plotly_chart(figure_json: str, key: str = None):
     """Render a Plotly chart from JSON"""
     try:
         fig_dict = json.loads(figure_json)
         fig = go.Figure(fig_dict)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, use_container_width=True, key=key)
     except Exception as e:
         st.error(f"Error rendering chart: {str(e)}")
 
@@ -215,19 +215,36 @@ async def process_message_async(user_input: str, response_placeholder, mode: str
         if mode == "Analyst" and hasattr(agent, 'get_charts_from_last_response'):
             charts = agent.get_charts_from_last_response()
 
-            # Render charts
+            # Render charts with unique keys
             if charts:
                 st.markdown("---")
                 st.markdown("### 📊 Visualization")
-                for chart_json in charts:
-                    render_plotly_chart(chart_json)
+                for i, chart_json in enumerate(charts):
+                    render_plotly_chart(chart_json, key=f"chart_{i}_{hash(chart_json) % 10000}")
 
         # Show traceability if enabled
         if st.session_state.show_traceability and tool_calls:
             with st.expander("🔍 View Agent Reasoning", expanded=False):
                 for i, tool_call in enumerate(tool_calls, 1):
-                    st.markdown(f"**Tool {i}: {tool_call['tool']}**")
+                    st.markdown(f"**Step {i}: {tool_call['tool']}**")
                     st.json(tool_call['args'])
+
+                    # Show tool result if available
+                    if tool_call.get('result'):
+                        result = tool_call['result']
+                        # Extract text content from ToolResult
+                        if isinstance(result, dict) and 'content' in result:
+                            for content_item in result['content']:
+                                if isinstance(content_item, dict) and 'text' in content_item:
+                                    result_text = content_item['text']
+                                    # Truncate long results
+                                    if len(result_text) > 500:
+                                        st.text(result_text[:500] + "...")
+                                    else:
+                                        st.text(result_text)
+                        else:
+                            st.text(str(result)[:500])
+
                     st.markdown("---")
 
         return {
@@ -282,17 +299,18 @@ def process_message(user_input: str):
 
 def render_chat_history():
     """Render existing chat messages"""
-    for message in st.session_state.messages:
+    for msg_idx, message in enumerate(st.session_state.messages):
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
-            # Render charts if present
+            # Render charts if present with unique keys
             if message["role"] == "assistant" and "charts" in message:
-                for chart_json in message.get("charts", []):
+                for chart_idx, chart_json in enumerate(message.get("charts", [])):
                     if chart_json:
                         st.markdown("---")
                         st.markdown("### 📊 Visualization")
-                        render_plotly_chart(chart_json)
+                        # Use message index and chart index for unique key
+                        render_plotly_chart(chart_json, key=f"history_chart_{msg_idx}_{chart_idx}")
 
 
 def main():
