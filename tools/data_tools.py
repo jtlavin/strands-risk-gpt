@@ -286,30 +286,6 @@ def get_all_customer_ids() -> List[str]:
     df = load_data()
     return df['customer_id'].tolist()
 
-# ===== Helper function for testing =====
-def print_customer_summary(customer_id: str):
-    """Print a formatted summary of a customer (for testing)"""
-
-    score_info = get_customer_score(customer_id)
-    feature_impact = explain_feature_impact(customer_id)
-
-    print(f"\n{'='*60}")
-    print(f"CUSTOMER SUMMARY: {customer_id}")
-    print(f"{'='*60}")
-    print(f"Name: {score_info['customer_name']}")
-    print(f"Credit Score: {score_info['credit_score']:.3f}")
-    print(f"Status: {score_info['approval_status']}")
-    print(f"Loan Amount: ${score_info['loan_amount']:,.2f}")
-
-    print(f"\n--- Top 3 Contributing Factors ---")
-    for i, (feature, data) in enumerate(list(feature_impact['feature_impacts'].items())[:3], 1):
-        print(f"{i}. {data['friendly_name']}")
-        print(f"   Value: {data['value']}")
-        print(f"   Impact: {data['impact']} ({data['contribution']:+.4f})")
-        print(f"   {data['explanation']}")
-        print()
-
-
 # ===== ANALYST AGENT TOOLS (Phase 3) =====
 
 def query_customers_data(
