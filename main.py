@@ -70,7 +70,7 @@ def init_session_state():
         st.session_state.agent = None
 
     if "mode" not in st.session_state:
-        st.session_state.mode = "Customer"
+        st.session_state.mode = "Cliente"
 
     if "customer_id" not in st.session_state:
         st.session_state.customer_id = "CUST0001"
@@ -82,13 +82,13 @@ def init_session_state():
 def initialize_agent(mode: str):
     """Initialize the appropriate agent using AWS Bedrock"""
     try:
-        if mode == "Customer":
+        if mode == "Cliente":
             return create_customer_agent()  # Uses AWS credentials from environment
         else:
             return create_analyst_agent()
     except Exception as e:
-        st.error(f"Error initializing agent: {str(e)}")
-        st.error("Make sure AWS credentials are configured and Bedrock access is enabled")
+        st.error(f"Error al inicializar el agente: {str(e)}")
+        st.error("Asegúrate de que las credenciales de AWS estén configuradas y el acceso a Bedrock esté habilitado")
         return None
 
 
@@ -99,12 +99,12 @@ def render_sidebar():
         st.markdown("---")
 
         # Mode selector
-        st.markdown("### Mode Selection")
+        st.markdown("### Selección de Modo")
         new_mode = st.radio(
-            "Choose interface:",
-            ["Customer", "Analyst"],
-            index=0 if st.session_state.mode == "Customer" else 1,
-            help="Customer mode for credit explanations, Analyst mode for data analysis"
+            "Elegir interfaz:",
+            ["Cliente", "Analista"],
+            index=0 if st.session_state.mode == "Cliente" else 1,
+            help="Modo Cliente para explicaciones de crédito, Modo Analista para análisis de datos"
         )
 
         # Handle mode change
@@ -117,32 +117,32 @@ def render_sidebar():
         st.markdown("---")
 
         # Mode-specific controls
-        if st.session_state.mode == "Customer":
-            st.markdown("### Customer Settings")
+        if st.session_state.mode == "Cliente":
+            st.markdown("### Configuración del Cliente")
             st.session_state.customer_id = st.text_input(
-                "Customer ID:",
+                "ID de Cliente:",
                 value=st.session_state.customer_id,
-                help="Enter customer ID (e.g., CUST0001)"
+                help="Ingresa el ID del cliente (ej: CUST0001)"
             )
 
-            st.markdown("### Example Questions")
+            st.markdown("### Preguntas de Ejemplo")
             customer_examples = [
-                "Why was my loan rejected?",
-                "What's my credit score?",
-                "What was the main reason for rejection?",
-                "How can I improve my chances?",
+                "¿Por qué fue rechazado mi préstamo?",
+                "¿Cuál es mi puntaje de crédito?",
+                "¿Cuál fue la razón principal del rechazo?",
+                "¿Cómo puedo mejorar mis posibilidades?",
             ]
             for example in customer_examples:
                 if st.button(example, key=f"cust_{example}", use_container_width=True):
                     st.session_state.current_input = example
 
         else:  # Analyst mode
-            st.markdown("### Example Queries")
+            st.markdown("### Consultas de Ejemplo")
             analyst_examples = [
-                "How many customers have scores below 0.3?",
-                "Show average income by approval status",
-                "Create histogram of credit scores",
-                "Show scatter: income vs score",
+                "¿Cuántos clientes tienen puntajes menores a 0.3?",
+                "Muestra el ingreso promedio por estado de aprobación",
+                "Crea un histograma de puntajes de crédito",
+                "Muestra scatter: ingresos vs puntaje",
             ]
             for example in analyst_examples:
                 if st.button(example, key=f"anal_{example}", use_container_width=True):
@@ -151,26 +151,26 @@ def render_sidebar():
         st.markdown("---")
 
         # Traceability toggle
-        st.markdown("### Settings")
+        st.markdown("### Configuración")
         st.session_state.show_traceability = st.checkbox(
-            "Show Agent Reasoning",
+            "Mostrar Razonamiento del Agente",
             value=st.session_state.show_traceability,
-            help="Display tool calls and reasoning steps"
+            help="Mostrar llamadas a herramientas y pasos de razonamiento"
         )
 
         # Clear chat button
-        if st.button("🗑️ Clear Chat", use_container_width=True):
+        if st.button("🗑️ Limpiar Chat", use_container_width=True):
             st.session_state.messages = []
             if st.session_state.agent:
                 st.session_state.agent.reset_memory()
             st.rerun()
 
         st.markdown("---")
-        st.markdown("### About")
+        st.markdown("### Acerca de")
         st.markdown(f"""
-        **Mode:** {st.session_state.mode}
-        **Messages:** {len(st.session_state.messages)}
-        **Agent:** {'Initialized' if st.session_state.agent else 'Not initialized'}
+        **Modo:** {st.session_state.mode}
+        **Mensajes:** {len(st.session_state.messages)}
+        **Agente:** {'Inicializado' if st.session_state.agent else 'No inicializado'}
         """)
 
 
@@ -190,7 +190,7 @@ async def process_message_async(user_input: str, response_placeholder, mode: str
 
     try:
         # Prepare question with customer ID if needed
-        if mode == "Customer" and customer_id:
+        if mode == "Cliente" and customer_id:
             full_question = f"[Customer ID: {customer_id}] {user_input}"
         else:
             full_question = user_input
@@ -212,21 +212,21 @@ async def process_message_async(user_input: str, response_placeholder, mode: str
 
         # Get charts (only for analyst agent)
         charts = []
-        if mode == "Analyst" and hasattr(agent, 'get_charts_from_last_response'):
+        if mode == "Analista" and hasattr(agent, 'get_charts_from_last_response'):
             charts = agent.get_charts_from_last_response()
 
             # Render charts with unique keys
             if charts:
                 st.markdown("---")
-                st.markdown("### 📊 Visualization")
+                st.markdown("### 📊 Visualización")
                 for i, chart_json in enumerate(charts):
                     render_plotly_chart(chart_json, key=f"chart_{i}_{hash(chart_json) % 10000}")
 
         # Show traceability if enabled
         if st.session_state.show_traceability and tool_calls:
-            with st.expander("🔍 View Agent Reasoning", expanded=False):
+            with st.expander("🔍 Ver Razonamiento del Agente", expanded=False):
                 for i, tool_call in enumerate(tool_calls, 1):
-                    st.markdown(f"**Step {i}: {tool_call['tool']}**")
+                    st.markdown(f"**Paso {i}: {tool_call['tool']}**")
                     st.json(tool_call['args'])
 
                     # Show tool result if available
@@ -283,7 +283,7 @@ def process_message(user_input: str):
                 response_placeholder,
                 st.session_state.mode,
                 st.session_state.agent,
-                st.session_state.customer_id if st.session_state.mode == "Customer" else None
+                st.session_state.customer_id if st.session_state.mode == "Cliente" else None
             )
         )
 
@@ -308,7 +308,7 @@ def render_chat_history():
                 for chart_idx, chart_json in enumerate(message.get("charts", [])):
                     if chart_json:
                         st.markdown("---")
-                        st.markdown("### 📊 Visualization")
+                        st.markdown("### 📊 Visualización")
                         # Use message index and chart index for unique key
                         render_plotly_chart(chart_json, key=f"history_chart_{msg_idx}_{chart_idx}")
 
@@ -325,9 +325,9 @@ def main():
     st.markdown('<div class="main-header">🏦 HackZink Risk GPT</div>', unsafe_allow_html=True)
 
     # Mode badge
-    mode_class = "customer-mode" if st.session_state.mode == "Customer" else "analyst-mode"
+    mode_class = "customer-mode" if st.session_state.mode == "Cliente" else "analyst-mode"
     st.markdown(
-        f'<div class="mode-badge {mode_class}">{st.session_state.mode} Mode</div>',
+        f'<div class="mode-badge {mode_class}">Modo {st.session_state.mode}</div>',
         unsafe_allow_html=True
     )
 
@@ -336,52 +336,52 @@ def main():
     # Check AWS credentials
     aws_region = os.getenv("AWS_REGION")
     if not aws_region:
-        st.warning("⚠️ AWS Region not configured")
+        st.warning("⚠️ Región de AWS no configurada")
         st.info("""
-        **Configure AWS for Bedrock:**
-        1. Set `AWS_REGION` in your `.env` file (e.g., `AWS_REGION=eu-central-1`)
-        2. Configure AWS credentials using one of these methods:
-           - Run `aws configure` (recommended)
-           - Set `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in `.env`
-           - Use IAM role (if running on AWS)
-        3. Request Bedrock model access in AWS Console
+        **Configurar AWS para Bedrock:**
+        1. Define `AWS_REGION` en tu archivo `.env` (ej: `AWS_REGION=eu-central-1`)
+        2. Configura las credenciales de AWS usando uno de estos métodos:
+           - Ejecuta `aws configure` (recomendado)
+           - Define `AWS_ACCESS_KEY_ID` y `AWS_SECRET_ACCESS_KEY` en `.env`
+           - Usa un rol IAM (si estás ejecutando en AWS)
+        3. Solicita acceso a los modelos de Bedrock en la Consola de AWS
 
-        **Need help?** Check the documentation or run `uv run python check_approval.py`
+        **¿Necesitas ayuda?** Revisa la documentación o ejecuta `uv run python check_bedrock_connection.py`
         """)
         st.stop()
 
     # Initialize agent if needed
     if st.session_state.agent is None:
-        with st.spinner(f"Initializing {st.session_state.mode} Agent with AWS Bedrock..."):
+        with st.spinner(f"Inicializando Agente {st.session_state.mode} con AWS Bedrock..."):
             st.session_state.agent = initialize_agent(st.session_state.mode)
 
         if st.session_state.agent is None:
-            st.error("Failed to initialize agent. Please check AWS credentials and Bedrock access.")
+            st.error("No se pudo inicializar el agente. Por favor verifica las credenciales de AWS y el acceso a Bedrock.")
             st.stop()
 
     # Welcome message
     if len(st.session_state.messages) == 0:
-        if st.session_state.mode == "Customer":
+        if st.session_state.mode == "Cliente":
             welcome_msg = f"""
-            👋 Welcome! I'm here to help explain your credit decision.
+            👋 ¡Bienvenido! Estoy aquí para ayudarte a entender tu decisión crediticia.
 
-            **Your Customer ID:** `{st.session_state.customer_id}`
+            **Tu ID de Cliente:** `{st.session_state.customer_id}`
 
-            You can ask me questions like:
-            - Why was my loan rejected?
-            - What's my credit score?
-            - How can I improve my chances?
+            Puedes hacerme preguntas como:
+            - ¿Por qué fue rechazado mi préstamo?
+            - ¿Cuál es mi puntaje de crédito?
+            - ¿Cómo puedo mejorar mis posibilidades?
             """
         else:
             welcome_msg = """
-            👋 Welcome to the Analyst Dashboard!
+            👋 ¡Bienvenido al Panel de Analista!
 
-            I can help you analyze credit data with:
-            - Data queries and filtering
-            - Statistical aggregations
-            - Visualizations (histograms, scatter plots, box plots, bar charts)
+            Puedo ayudarte a analizar datos crediticios con:
+            - Consultas de datos y filtrado
+            - Agregaciones estadísticas
+            - Visualizaciones (histogramas, scatter plots, box plots, gráficos de barras)
 
-            Try asking: "Show me customers with scores below 0.3 and create a histogram"
+            Intenta preguntar: "Muéstrame clientes con puntajes menores a 0.3 y crea un histograma"
             """
 
         with st.chat_message("assistant"):
@@ -391,7 +391,7 @@ def main():
     render_chat_history()
 
     # Chat input
-    if prompt := st.chat_input("Ask a question..."):
+    if prompt := st.chat_input("Haz una pregunta..."):
         process_message(prompt)
 
     # Handle example button clicks

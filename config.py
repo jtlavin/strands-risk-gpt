@@ -27,49 +27,49 @@ MODEL_COEFFICIENTS = {
 
 # Feature descriptions for customer-friendly explanations
 FEATURE_DESCRIPTIONS = {
-    "annual_income": "Annual Income",
-    "debt_to_income_ratio": "Debt-to-Income Ratio",
-    "credit_history_years": "Credit History Length",
-    "num_credit_lines": "Number of Credit Lines",
-    "num_delinquencies": "Past Payment Issues",
-    "employment_length_years": "Employment Stability",
-    "loan_amount": "Requested Loan Amount",
-    "credit_utilization": "Credit Card Utilization",
+    "annual_income": "Ingreso Anual",
+    "debt_to_income_ratio": "Ratio Deuda-Ingreso",
+    "credit_history_years": "Antigüedad del Historial Crediticio",
+    "num_credit_lines": "Número de Líneas de Crédito",
+    "num_delinquencies": "Problemas de Pago Previos",
+    "employment_length_years": "Estabilidad Laboral",
+    "loan_amount": "Monto del Préstamo Solicitado",
+    "credit_utilization": "Utilización de Tarjetas de Crédito",
 }
 
 # Customer-friendly explanations for each feature
 FEATURE_EXPLANATIONS = {
     "annual_income": {
-        "positive": "Your income level supports loan repayment",
-        "negative": "Your current income level raises concerns about repayment capacity"
+        "positive": "Tu nivel de ingresos respalda el pago del préstamo",
+        "negative": "Tu nivel de ingresos actual genera preocupaciones sobre tu capacidad de pago"
     },
     "debt_to_income_ratio": {
-        "positive": "You have a healthy balance between debt and income",
-        "negative": "Your existing debt is high relative to your income"
+        "positive": "Tienes un balance saludable entre deuda e ingresos",
+        "negative": "Tu deuda existente es alta en relación a tus ingresos"
     },
     "credit_history_years": {
-        "positive": "Your long credit history demonstrates financial responsibility",
-        "negative": "Your limited credit history makes it harder to assess risk"
+        "positive": "Tu largo historial crediticio demuestra responsabilidad financiera",
+        "negative": "Tu historial crediticio limitado dificulta la evaluación del riesgo"
     },
     "num_credit_lines": {
-        "positive": "You've successfully managed multiple credit accounts",
-        "negative": "You have limited experience managing credit accounts"
+        "positive": "Has gestionado exitosamente múltiples cuentas de crédito",
+        "negative": "Tienes experiencia limitada gestionando cuentas de crédito"
     },
     "num_delinquencies": {
-        "positive": "Your payment history is excellent",
-        "negative": "Past missed payments are a significant concern"
+        "positive": "Tu historial de pagos es excelente",
+        "negative": "Los pagos atrasados previos son una preocupación significativa"
     },
     "employment_length_years": {
-        "positive": "Your stable employment history is reassuring",
-        "negative": "Your short employment history raises stability concerns"
+        "positive": "Tu historial de empleo estable es tranquilizador",
+        "negative": "Tu corto historial laboral genera preocupaciones de estabilidad"
     },
     "loan_amount": {
-        "positive": "The requested loan amount is reasonable for your profile",
-        "negative": "The requested loan amount is high for your risk profile"
+        "positive": "El monto del préstamo solicitado es razonable para tu perfil",
+        "negative": "El monto del préstamo solicitado es alto para tu perfil de riesgo"
     },
     "credit_utilization": {
-        "positive": "You maintain healthy credit card balances",
-        "negative": "Your credit cards are heavily utilized, indicating financial stress"
+        "positive": "Mantienes balances saludables en tus tarjetas de crédito",
+        "negative": "Tus tarjetas de crédito están muy utilizadas, lo que indica estrés financiero"
     }
 }
 
@@ -101,7 +101,7 @@ BEDROCK_MODEL_ID = "anthropic.claude-3-haiku-20240307-v1:0"  # Cost-effective (f
 # BEDROCK_MODEL_ID = "anthropic.claude-sonnet-4-20250514-v1:0"   # Claude Sonnet 4 (production-ready)
 
 # ===== AGENT SETTINGS =====
-CUSTOMER_AGENT_TEMPERATURE = 0.7  # More conversational
+CUSTOMER_AGENT_TEMPERATURE = 0.3  # More conversational
 ANALYST_AGENT_TEMPERATURE = 0.1  # More precise/analytical
 
 MAX_CONVERSATION_HISTORY = 10  # Number of messages to keep in memory
